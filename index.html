@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Spider-Man: Brand New Day (Fan Game)</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0a1020"><link rel="icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0a1020;font-family:system-ui,sans-serif;color:#fff}
+#g{display:block;width:100%;height:100%}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(8,12,30,.82);z-index:5;text-align:center;padding:16px}
+h1{margin:0;font-size:clamp(28px,6vw,56px);letter-spacing:2px;color:#e63946;text-shadow:3px 3px 0 #1d3a8a}
+button,select{font:inherit;padding:10px 22px;border-radius:8px;border:2px solid #e63946;background:#1d2b64;color:#fff;cursor:pointer;min-width:200px}
+button{background:#e63946;font-weight:700;font-size:20px}
+label{display:flex;gap:10px;align-items:center}
+#ctl{max-width:520px;opacity:.85;font-size:14px;margin:4px}
+small{opacity:.55}
+#hud{position:fixed;inset:0;pointer-events:none}
+#mis{position:absolute;top:14px;left:50%;transform:translateX(-50%);max-width:70%;background:rgba(0,0,0,.55);border-left:4px solid #e63946;padding:8px 14px;border-radius:6px;font-size:15px}
+#hpw{position:absolute;left:14px;bottom:14px;width:220px;background:rgba(0,0,0,.55);border-radius:6px;padding:6px 8px;font-size:13px}
+#hpw div{height:10px;background:#333;border-radius:5px;margin-top:4px;overflow:hidden}
+#hp{display:block;height:100%;width:100%;background:#e63946}
+#mm{position:absolute;top:14px;right:14px;border:2px solid #fff;border-radius:50%;width:140px;height:140px}
+#msg{position:absolute;top:40%;width:100%;text-align:center;font-size:32px;font-weight:700;text-shadow:2px 2px 4px #000}
+#touch{display:none;position:fixed;inset:0;z-index:3;touch-action:none;user-select:none;-webkit-user-select:none}
+#touch button{position:absolute;min-width:0;width:64px;height:64px;border-radius:50%;padding:0;font-size:24px;opacity:.75;touch-action:none}
+#bj{right:20px;bottom:30px}#bw{right:100px;bottom:30px}#bp{right:20px;bottom:110px}#br{right:100px;bottom:110px}
+#bm{top:14px;left:14px;width:44px;height:44px;font-size:18px}
+#bmap{top:14px;left:70px;width:44px;height:44px;font-size:18px}
+#fm{display:none;position:fixed;inset:0;z-index:4;background:rgba(0,0,0,.85);flex-direction:column;align-items:center;justify-content:center;gap:6px}
+#fmc{border:2px solid #e63946;border-radius:6px}
+html{touch-action:none}
+</style></head><body>
+<canvas id="g"></canvas>
+<div id="hud"><div id="mis"></div><div id="hpw"><span data-k="hp"></span><div><i id="hp"></i></div></div><canvas id="mm" width="160" height="160"></canvas><div id="msg"></div></div>
+<div id="menu">
+<h1>SPIDER-MAN<br>BRAND NEW DAY</h1>
+<button id="play" data-k="play"></button>
+<b data-k="set"></b>
+<label><span data-k="lang"></span><select id="lang"></select></label>
+<label><span data-k="gfx"></span><select id="gfx"><option value="0" data-k="lo"></option><option value="1" data-k="me"></option><option value="2" data-k="hi"></option></select></label>
+<p id="ctl" data-k="ctl"></p>
+<small>Fan project. Not affiliated with Marvel or Sony.</small>
+</div>
+<div id="fm"><b data-k="map"></b><canvas id="fmc"></canvas></div>
+<div id="touch"><button id="bj">⤒</button><button id="bw">🕸</button><button id="bp">👊</button><button id="br">⚡</button><button id="bm">☰</button><button id="bmap">🗺</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ---------- i18n: en, tr, ru, es, de, fr ----------
+const LN=["English","Türkçe","Русский","Español","Deutsch","Français"];
+const K={
+play:["Play","Oyna","Играть","Jugar","Spielen","Jouer"],
+set:["Settings","Ayarlar","Настройки","Ajustes","Einstellungen","Réglages"],
+lang:["Language","Dil","Язык","Idioma","Sprache","Langue"],
+gfx:["Graphics","Grafik","Графика","Gráficos","Grafik","Graphismes"],
+lo:["Low","Düşük","Низкая","Baja","Niedrig","Faible"],
+me:["Medium","Orta","Средняя","Media","Mittel","Moyenne"],
+hi:["High","Yüksek","Высокая","Alta","Hoch","Élevée"],
+hp:["Health","Can","Здоровье","Salud","Leben","Santé"],
+map:["Map","Harita","Карта","Mapa","Karte","Carte"],
+you:["You","Sen","Ты","Tú","Du","Toi"],
+o0:["Street fight","Sokak kavgası","Уличная драка","Pelea callejera","Straßenkampf","Combat de rue"],
+o2:["Tower boss","Kule patronu","Босс на башне","Jefe de la torre","Turm-Boss","Boss de la tour"],
+ctl:["WASD move · Mouse look · Space jump / pull up · Right mouse or E web-swing · Click punch · Shift sprint",
+"WASD hareket · Fare bakış · Boşluk zıpla / yukarı çek · Sağ tık veya E ağ sallan · Tık yumruk · Shift koş",
+"WASD ход · Мышь обзор · Пробел прыжок / подтянуться · ПКМ или E паутина · Клик удар · Shift бег",
+"WASD mover · Ratón mirar · Espacio saltar / subir · Clic der. o E telaraña · Clic golpe · Shift correr",
+"WASD bewegen · Maus schauen · Leertaste springen / hochziehen · Rechtsklick oder E Netz · Klick schlagen · Shift rennen",
+"WASD bouger · Souris viser · Espace sauter / monter · Clic droit ou E toile · Clic frapper · Maj courir"],
+s0:["Nobody remembers Peter Parker anymore. New day, homemade suit. Swing to the marker.",
+"Artık kimse Peter Parker'ı hatırlamıyor. Yeni bir gün, ev yapımı kostüm. İşarete doğru sallan.",
+"Никто больше не помнит Питера Паркера. Новый день, самодельный костюм. Долети до маркера.",
+"Ya nadie recuerda a Peter Parker. Nuevo día, traje casero. Columpiate hasta la marca.",
+"Niemand erinnert sich mehr an Peter Parker. Neuer Tag, selbstgenähter Anzug. Schwing zur Markierung.",
+"Personne ne se souvient plus de Peter Parker. Nouveau jour, costume maison. Balance-toi jusqu'au repère."],
+s1:["Thugs are terrorizing the street. Take them all down.",
+"Haydutlar sokağı terörize ediyor. Hepsini etkisiz hale getir.",
+"Бандиты терроризируют улицу. Обезвредь их всех.",
+"Matones aterrorizan la calle. Derrótalos a todos.",
+"Schläger terrorisieren die Straße. Schalte sie alle aus.",
+"Des voyous terrorisent la rue. Mets-les tous K.O."],
+s2:["Their boss waits on top of the tallest tower. Get up there.",
+"Patronları en yüksek kulenin tepesinde bekliyor. Oraya çık.",
+"Их босс ждёт на крыше самой высокой башни. Забирайся туда.",
+"Su jefe espera en lo alto de la torre más alta. Sube.",
+"Ihr Boss wartet auf dem höchsten Turm. Komm da hoch.",
+"Leur chef t'attend au sommet de la plus haute tour. Monte."],
+s3:["Stop the boss!","Patronu durdur!","Останови босса!","¡Detén al jefe!","Stopp den Boss!","Arrête le boss !"],
+s4:["The city is safe tonight. Nobody knows who you are, and that's okay. To be continued...",
+"Şehir bu gece güvende. Kimse kim olduğunu bilmiyor ve bu sorun değil. Devam edecek...",
+"Сегодня ночью город в безопасности. Никто не знает, кто ты, и это нормально. Продолжение следует...",
+"La ciudad está a salvo esta noche. Nadie sabe quién eres, y está bien. Continuará...",
+"Die Stadt ist heute Nacht sicher. Niemand weiß, wer du bist, und das ist okay. Fortsetzung folgt...",
+"La ville est en sécurité ce soir. Personne ne sait qui tu es, et c'est ok. À suivre..."],
+d:["You fell. Try again.","Düştün. Tekrar dene.","Ты упал. Попробуй снова.","Caíste. Inténtalo de nuevo.","Du bist gefallen. Versuch's nochmal.","Tu es tombé. Réessaie."]
+};
+const $=id=>document.getElementById(id);
+let lang=0,q=1,stage=0,state=0,started=0;
+try{lang=+localStorage.lang||0;if(localStorage.q!==undefined)q=+localStorage.q}catch(e){}
+const T=k=>K[k][lang];
+LN.forEach((n,i)=>{const o=document.createElement("option");o.value=i;o.textContent=n;$("lang").appendChild(o)});
+function applyLang(){document.documentElement.lang=["en","tr","ru","es","de","fr"][lang];
+document.querySelectorAll("[data-k]").forEach(e=>e.textContent=T(e.dataset.k));$("ctl").textContent+=" · M: "+T("map");$("mis").textContent=T("s"+stage);$("lang").value=lang;$("gfx").value=q}
+
+// ---------- scene ----------
+const V=THREE.Vector3;
+const R=new THREE.WebGLRenderer({canvas:$("g"),antialias:true});
+const S=new THREE.Scene();S.background=new THREE.Color(0x87b7e8);S.fog=new THREE.Fog(0x87b7e8,50,500);
+const C=new THREE.PerspectiveCamera(70,1,.5,600);
+S.add(new THREE.HemisphereLight(0xffffff,0x445566,.95));
+const sun=new THREE.DirectionalLight(0xfff2d0,.8);S.add(sun,sun.target);
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,far:400});
+
+// ---------- New York style city ----------
+const W=16,L=44,P=26;
+let seed=7;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const B={},bl=[],map=document.createElement("canvas");map.width=W*32;map.height=L*32;
+const mx=map.getContext("2d");mx.fillStyle="#2b2d33";mx.fillRect(0,0,map.width,map.height);
+const pal=[0x8a8f98,0xa39484,0x6d7b8d,0x7a6f68,0x9aa5b1,0xb08968,0x5c6773];
+for(let i=0;i<W;i++)for(let j=0;j<L;j++){
+ if(i%4==3||j%4==3)continue;
+ mx.fillStyle="#555a63";mx.fillRect(i*32,j*32,32,32);
+ if(i>=4&&i<=10&&j>=16&&j<=22)continue;
+ let w=16+rnd()*6,d=16+rnd()*6,h=14+Math.pow(rnd(),2.2)*80*(j>14&&j<32?1.9:1);
+ if(i==13&&j==24){w=d=20;h=190}
+ const cx=i*P+13,cz=j*P+13,o={x:cx,z:cz,w,d,h,c:pal[rnd()*pal.length|0],x0:cx-w/2,x1:cx+w/2,z0:cz-d/2,z1:cz+d/2};
+ B[i+","+j]=o;bl.push(o)}
+mx.fillStyle="#2e7d32";mx.fillRect(4*32,16*32,7*32,7*32);
+const bm=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial(),bl.length),dm=new THREE.Object3D();
+bl.forEach((o,k)=>{dm.position.set(o.x,o.h/2,o.z);dm.scale.set(o.w,o.h,o.d);dm.updateMatrix();bm.setMatrixAt(k,dm.matrix);bm.setColorAt(k,new THREE.Color(o.c))});
+bm.castShadow=bm.receiveShadow=true;S.add(bm);
+const gr=new THREE.Mesh(new THREE.PlaneGeometry(W*P,L*P),new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(map)}));
+gr.rotation.x=-Math.PI/2;gr.position.set(W*P/2,0,L*P/2);gr.receiveShadow=true;S.add(gr);
+const wt=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshLambertMaterial({color:0x2a5a8a}));
+wt.rotation.x=-Math.PI/2;wt.position.set(W*P/2,-.3,L*P/2);S.add(wt);
+
+// ---------- traffic & pedestrians ----------
+const cols=[3,11,15].map(i=>i*P+13),rows=[];for(let j=3;j<L;j+=4)if(j!=19)rows.push(j*P+13);
+function mover(geo,color,sp,off,y){const ax=rnd()<.5?"z":"x",arr=ax=="z"?cols:rows,d=rnd()<.5?1:-1;
+ const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color}));m.castShadow=true;
+ m.u={ax,c:arr[rnd()*arr.length|0]+d*off,d,sp,y,t:rnd()*(ax=="z"?L:W)*P,car:off<8};S.add(m);return m}
+const cg=new THREE.BoxGeometry(2.2,1.4,4.5),pg=new THREE.CylinderGeometry(.3,.3,1.7,8);
+const cars=[],peds=[];
+for(let i=0;i<40;i++)cars.push(mover(cg,[0xffc300,0xd62828,0x2a9d8f,0xeeeeee,0x222222][i%5],10+rnd()*8,5,.7));
+for(let i=0;i<70;i++)peds.push(mover(pg,pal[i%7]*1.3,1.5+rnd(),13,.85));
+function moveAll(dt){for(const m of cars.concat(peds)){const u=m.u,len=(u.ax=="z"?L:W)*P;if(!m.visible)continue;
+ u.t=(u.t+u.d*u.sp*dt+len)%len;
+ if(u.ax=="z"){m.position.set(u.c,u.y,u.t);m.rotation.y=0}else{m.position.set(u.t,u.y,u.c);m.rotation.y=Math.PI/2}}}
+
+// ---------- player ----------
+const red=new THREE.MeshLambertMaterial({color:0xd62828}),blue=new THREE.MeshLambertMaterial({color:0x1d3a8a});
+const pl=new THREE.Group();
+[[.7,.9,.35,blue,0,.45],[.8,.8,.4,red,0,1.3],[.25,.9,.25,red,-.55,1.25],[.25,.9,.25,red,.55,1.25]].forEach(a=>{
+ const m=new THREE.Mesh(new THREE.BoxGeometry(a[0],a[1],a[2]),a[3]);m.position.set(a[4],a[5],0);m.castShadow=true;pl.add(m)});
+const hd=new THREE.Mesh(new THREE.SphereGeometry(.26,12,12),red);hd.position.y=1.95;pl.add(hd);S.add(pl);
+const START=new V(91,0,1100),pos=START.clone(),vel=new V();
+let yaw=0,pitch=.35,grounded=true,web=false,anchor=new V(),len=40,hp=100,pc=0,msgT=0;
+const keys={},wl=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V(),new V()]),new THREE.LineBasicMaterial({color:0xffffff}));
+wl.frustumCulled=false;wl.visible=false;S.add(wl);
+
+// ---------- missions & enemies ----------
+const A=new V(299,0,715),Bp=new V(351,190,637),E=[];
+const marker=new THREE.Mesh(new THREE.CylinderGeometry(4,4,300,16,1,true),new THREE.MeshBasicMaterial({color:0xffdd00,transparent:true,opacity:.35,side:THREE.DoubleSide}));
+S.add(marker);
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+function bnd(e){if(e.b){const p=e.m.position;p.x=cl(p.x,e.b.x0,e.b.x1);p.z=cl(p.z,e.b.z0,e.b.z1)}}
+function spawn(x,y,z,boss,b){const m=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.6),new THREE.MeshLambertMaterial({color:boss?0x6a1b9a:0x2f3640}));
+ if(boss)m.scale.setScalar(1.8);m.position.set(x,y+(boss?1.7:.95),z);m.castShadow=true;S.add(m);
+ E.push({m,y,hp:boss?12:3,spd:boss?3.5:4.5,dmg:boss?18:8,cd:0,fl:0,b,boss})}
+function setStage(n){stage=n;$("mis").textContent=T("s"+n);const t=n==0?A:n==2?Bp:null;marker.visible=!!t;
+ if(t)marker.position.set(t.x,t.y+150,t.z);
+ if(n==1)for(let k=0;k<5;k++)spawn(A.x+Math.cos(k*1.26)*9,0,A.z+Math.sin(k*1.26)*9);
+ if(n==3)spawn(Bp.x,Bp.y,Bp.z,1,{x0:Bp.x-8,x1:Bp.x+8,z0:Bp.z-8,z1:Bp.z+8})}
+function punch(){if(pc>0)return;pc=.4;
+ for(let k=E.length-1;k>=0;k--){const e=E[k],p=e.m.position,d=Math.hypot(pos.x-p.x,pos.z-p.z);
+  if(d<(e.boss?5:4)&&Math.abs(pos.y-e.y)<3.5){e.hp--;e.fl=.15;e.m.material.emissive.setHex(0xff2222);
+   const n=Math.max(d,.1);p.x+=(p.x-pos.x)/n*1.5;p.z+=(p.z-pos.z)/n*1.5;bnd(e);
+   if(e.hp<=0){S.remove(e.m);E.splice(k,1)}}}}
+
+// ---------- settings ----------
+function applyQ(){R.setPixelRatio([.6,1,Math.min(devicePixelRatio,2)][q]);R.setSize(innerWidth,innerHeight);
+ S.fog.far=[250,500,900][q];C.far=[300,600,1000][q];C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();
+ R.shadowMap.enabled=q==2;sun.castShadow=q==2;S.traverse(o=>{if(o.material)o.material.needsUpdate=true});
+ cars.forEach((c,i)=>c.visible=i<[10,25,40][q]);peds.forEach((c,i)=>c.visible=i<[15,40,70][q])}
+$("lang").onchange=e=>{lang=+e.target.value;try{localStorage.lang=lang}catch(_){}applyLang()};
+$("gfx").onchange=e=>{q=+e.target.value;try{localStorage.q=q}catch(_){}applyQ()};
+addEventListener("resize",applyQ);
+
+// ---------- input ----------
+$("play").onclick=()=>{toggleMap(false);$("menu").style.display="none";state=1;try{R.domElement.requestPointerLock()}catch(e){}if(!started){started=1;setStage(0)}};
+document.addEventListener("pointerlockchange",()=>{if(document.pointerLockElement!==R.domElement&&state==1){state=0;$("menu").style.display="flex"}});
+addEventListener("mousemove",e=>{if(document.pointerLockElement&&!mapOpen){yaw-=e.movementX*.0025;pitch=cl(pitch+e.movementY*.0025,-.4,1.3)}});
+function shoot(){const f=new V(-Math.sin(yaw),0,-Math.cos(yaw));anchor.copy(pos).addScaledVector(f,30);anchor.y=pos.y+32;
+ len=pos.distanceTo(anchor);web=true;if(grounded){vel.y=8;grounded=false}}
+function unweb(){if(web){web=false;vel.y+=3}}
+addEventListener("mousedown",e=>{if(state!=1)return;if(e.button==0)punch();if(e.button==2)shoot()});
+addEventListener("mouseup",e=>{if(e.button==2)unweb()});
+addEventListener("contextmenu",e=>e.preventDefault());
+addEventListener("keydown",e=>{keys[e.code]=1;if(e.code=="Space")e.preventDefault();if(e.code=="KeyE"&&state==1&&!e.repeat)shoot();if(e.code=="KeyM"&&state==1&&!e.repeat)toggleMap()});
+addEventListener("keyup",e=>{keys[e.code]=0;if(e.code=="KeyE")unweb()});
+
+// ---------- full map ----------
+let mapOpen=false;const fm=$("fm"),fc=$("fmc"),fx=fc.getContext("2d");
+fm.onclick=()=>toggleMap(false);
+function toggleMap(v){mapOpen=v===undefined?!mapOpen:v;fm.style.display=mapOpen?"flex":"none";
+ if(mapOpen){const h=Math.floor(innerHeight*.84),w=Math.floor(h*map.width/map.height);fc.width=w;fc.height=h;fc.style.width=w+"px";fc.style.height=h+"px"}}
+function drawFull(){const w=fc.width,h=fc.height,sx=w/(W*P),sz=h/(L*P);
+ fx.drawImage(map,0,0,w,h);
+ fx.textAlign="center";fx.font="bold 11px system-ui";fx.fillStyle="#fff";fx.fillText("Central Park",7.5*P*sx,19.5*P*sz);
+ [[A,"o0",stage<2?1:2],[Bp,"o2",stage<2?0:stage<4?1:2]].forEach(([p,k,st],i)=>{
+  const x=p.x*sx,y=p.z*sz,r=st==1?10+Math.sin(performance.now()/250)*2:8;
+  fx.beginPath();fx.arc(x,y,r,0,7);fx.fillStyle=st==1?"#ffdd00":st==2?"#2ecc71":"rgba(255,255,255,.4)";fx.fill();
+  fx.lineWidth=2;fx.strokeStyle="#000";fx.stroke();
+  fx.fillStyle="#000";fx.font="bold 12px system-ui";fx.textAlign="center";fx.fillText(st==2?"✓":i+1,x,y+4);
+  fx.textAlign=x>w/2?"right":"left";fx.font="bold 12px system-ui";fx.lineWidth=3;fx.strokeText(T(k),x+(x>w/2?-14:14),y+4);
+  fx.fillStyle="#fff";fx.fillText(T(k),x+(x>w/2?-14:14),y+4)});
+ fx.save();fx.translate(pos.x*sx,pos.z*sz);fx.rotate(Math.atan2(-Math.cos(yaw),-Math.sin(yaw)));
+ fx.beginPath();fx.moveTo(10,0);fx.lineTo(-7,-7);fx.lineTo(-7,7);fx.closePath();fx.fillStyle="#fff";fx.fill();fx.strokeStyle="#e63946";fx.lineWidth=2;fx.stroke();fx.restore();
+ fx.textAlign="left";fx.font="bold 11px system-ui";fx.lineWidth=3;fx.strokeStyle="#000";
+ const px=pos.x*sx+12,py=pos.z*sz+4;fx.strokeText(T("you"),px,py);fx.fillStyle="#fff";fx.fillText(T("you"),px,py)}
+// ---------- touch controls ----------
+let jx=0,jy=0;
+if(matchMedia("(pointer:coarse)").matches){
+ $("touch").style.display="block";$("ctl").style.display="none";
+ let jid=null,lid=null,j0=[0,0],l0=[0,0];const tz=$("touch");
+ tz.addEventListener("touchstart",e=>{for(const t of e.changedTouches){
+  if(t.clientX<innerWidth/2){if(jid===null){jid=t.identifier;j0=[t.clientX,t.clientY]}}
+  else if(lid===null){lid=t.identifier;l0=[t.clientX,t.clientY]}}e.preventDefault()},{passive:false});
+ tz.addEventListener("touchmove",e=>{for(const t of e.changedTouches){
+  if(t.identifier===jid){jx=cl((t.clientX-j0[0])/50,-1,1);jy=cl((t.clientY-j0[1])/50,-1,1)}
+  else if(t.identifier===lid){yaw-=(t.clientX-l0[0])*.006;pitch=cl(pitch+(t.clientY-l0[1])*.006,-.4,1.3);l0=[t.clientX,t.clientY]}}e.preventDefault()},{passive:false});
+ const end=e=>{for(const t of e.changedTouches){if(t.identifier===jid){jid=null;jx=jy=0}if(t.identifier===lid)lid=null}};
+ tz.addEventListener("touchend",end);tz.addEventListener("touchcancel",end);
+ const bind=(id,down,up)=>{const b=$(id);
+  b.addEventListener("touchstart",e=>{e.preventDefault();e.stopPropagation();down()},{passive:false});
+  b.addEventListener("touchend",e=>{e.preventDefault();if(up)up()},{passive:false})};
+ bind("bj",()=>keys.Space=1,()=>keys.Space=0);
+ bind("bw",shoot,unweb);
+ bind("bp",punch);
+ bind("br",()=>keys.ShiftLeft=!keys.ShiftLeft);
+ bind("bmap",()=>toggleMap());bind("bm",()=>{toggleMap(false);state=0;$("menu").style.display="flex"});
+}
+// ---------- game loop ----------
+const mm=$("mm").getContext("2d"),K2=32/P;
+function update(dt){
+ const f=cl((keys.KeyW?1:0)-(keys.KeyS?1:0)-jy,-1,1),s=cl((keys.KeyD?1:0)-(keys.KeyA?1:0)+jx,-1,1),sy=Math.sin(yaw),cy=Math.cos(yaw);
+ let wx=-sy*f+cy*s,wz=-cy*f-sy*s;const wn=Math.hypot(wx,wz);if(wn>1){wx/=wn;wz/=wn}
+ const sp=keys.ShiftLeft?15:9;
+ if(!web){if(grounded){const k=Math.min(1,12*dt);vel.x+=(wx*sp-vel.x)*k;vel.z+=(wz*sp-vel.z)*k}else{vel.x+=wx*25*dt;vel.z+=wz*25*dt}}
+ else{vel.x+=-sy*f*18*dt;vel.z+=-cy*f*18*dt;if(keys.Space)len=Math.max(10,len-30*dt)}
+ if(keys.Space&&grounded&&!web){vel.y=12;grounded=false}
+ vel.y-=30*dt;pos.addScaledVector(vel,dt);
+ if(web){const d=pos.clone().sub(anchor),dl=d.length();if(dl>len){d.divideScalar(dl);pos.copy(anchor).addScaledVector(d,len);const o=vel.dot(d);if(o>0)vel.addScaledVector(d,-o)}}
+ pos.x=cl(pos.x,2,W*P-2);pos.z=cl(pos.z,2,L*P-2);
+ grounded=false;let gy=0;const ix=pos.x/P|0,iz=pos.z/P|0,r=.5;
+ for(let a=ix-1;a<=ix+1;a++)for(let b=iz-1;b<=iz+1;b++){const o=B[a+","+b];if(!o)continue;
+  if(pos.x>o.x0-r&&pos.x<o.x1+r&&pos.z>o.z0-r&&pos.z<o.z1+r){
+   if(pos.y>=o.h-1.2&&vel.y<=0){if(o.h>gy)gy=o.h}
+   else if(pos.y<o.h){const dl=pos.x-(o.x0-r),dr=o.x1+r-pos.x,df=pos.z-(o.z0-r),db=o.z1+r-pos.z,mn=Math.min(dl,dr,df,db);
+    if(mn==dl){pos.x=o.x0-r;if(vel.x>0)vel.x=0}else if(mn==dr){pos.x=o.x1+r;if(vel.x<0)vel.x=0}
+    else if(mn==df){pos.z=o.z0-r;if(vel.z>0)vel.z=0}else{pos.z=o.z1+r;if(vel.z<0)vel.z=0}}}}
+ if(pos.y<=gy){pos.y=gy;if(vel.y<0)vel.y=0;grounded=true}
+ pc=Math.max(0,pc-dt);pl.scale.setScalar(pc>.3?1.12:1);
+ pl.position.copy(pos);if(Math.hypot(vel.x,vel.z)>1)pl.rotation.y=Math.atan2(vel.x,vel.z);
+ wl.visible=web;if(web){const a=wl.geometry.attributes.position;a.setXYZ(0,pos.x,pos.y+1.5,pos.z);a.setXYZ(1,anchor.x,anchor.y,anchor.z);a.needsUpdate=true}
+ for(const e of E){const p=e.m.position,dx=pos.x-p.x,dz=pos.z-p.z,d=Math.hypot(dx,dz);
+  if(d<60&&d>1.8){p.x+=dx/d*e.spd*dt;p.z+=dz/d*e.spd*dt;e.m.rotation.y=Math.atan2(dx,dz);bnd(e)}
+  e.cd-=dt;if(d<(e.boss?3.2:2.3)&&Math.abs(pos.y-e.y)<3&&e.cd<=0){hp-=e.dmg;e.cd=1.2}
+  if(e.fl>0){e.fl-=dt;if(e.fl<=0)e.m.material.emissive.setHex(0)}}
+ hp=Math.min(100,hp+2*dt);
+ if(hp<=0){hp=100;pos.copy(START);vel.set(0,0,0);web=false;msgT=3;$("msg").textContent=T("d")}
+ if(msgT>0){msgT-=dt;if(msgT<=0)$("msg").textContent=""}
+ if(stage==0&&Math.hypot(pos.x-A.x,pos.z-A.z)<15)setStage(1);
+ else if(stage==1&&!E.length)setStage(2);
+ else if(stage==2&&pos.distanceTo(Bp)<12)setStage(3);
+ else if(stage==3&&!E.length)setStage(4);
+ $("hp").style.width=hp+"%";
+}
+function drawMap(){mm.fillStyle="#2a5a8a";mm.fillRect(0,0,160,160);
+ mm.drawImage(map,pos.x*K2-100,pos.z*K2-100,200,200,0,0,160,160);
+ if(stage<4){const t=stage<2?A:Bp;let dx=(t.x-pos.x)*K2*.8,dz=(t.z-pos.z)*K2*.8;const m=Math.hypot(dx,dz);if(m>70){dx*=70/m;dz*=70/m}
+  mm.fillStyle="#ffdd00";mm.beginPath();mm.arc(80+dx,80+dz,5,0,7);mm.fill()}
+ mm.fillStyle="#fff";mm.beginPath();mm.arc(80,80,4,0,7);mm.fill()}
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
+ moveAll(dt);if(state&&!mapOpen)update(dt);else yaw+=dt*.1;
+ const tg=pos.clone();tg.y+=1.6,cd=9,cp=Math.cos(pitch);
+ C.position.set(tg.x+Math.sin(yaw)*cp*cd,Math.max(.8,tg.y+Math.sin(pitch)*cd),tg.z+Math.cos(yaw)*cp*cd);C.lookAt(tg);
+ sun.target.position.copy(pos);sun.position.set(pos.x+60,pos.y+120,pos.z+40);
+ pl.position.copy(pos);if(state)drawMap();if(mapOpen)drawFull();R.render(S,C)}
+var cd;
+setStage(0);marker.visible=false;applyLang();applyQ();requestAnimationFrame(loop);
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script></body></html>
